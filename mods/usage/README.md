@@ -9,6 +9,11 @@ Click it for the details.
 The recording is a scripted recreation with invented numbers, not a capture of a real account.
 [MP4 version](../../docs/usage/demo.mp4).
 
+## Install
+
+Run `./install.sh` from the repo root, as described in the [root README](../../README.md#install).
+The gauge then needs a layout block, see "Dock it" below.
+
 ## What you see
 
 - Two 4 px bars, 5 hours on top and 7 days below, then the 5-hour percentage and its reset countdown.
@@ -76,7 +81,12 @@ Nothing runs under `herdr-app check`.
 ## Dock it
 
 The gauge is a block in a layout.
-Shipped layouts are read-only, so use a clone such as `work`.
+Shipped layouts are read-only, so clone one first, for example `main` as `work`:
+
+```sh
+herdr-app do layout.clone '{"name":"main","as":"work"}'
+```
+
 Replace the `status` block with a row holding the shipped status bar and the gauge:
 
 ```json
