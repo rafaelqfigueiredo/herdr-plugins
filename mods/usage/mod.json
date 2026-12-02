@@ -1,0 +1,9 @@
+{
+  "place": "none",
+  "title": "Usage",
+  "overlay": { "kind": "popup", "width": 360, "height": 432, "at": "top", "offset": 40 },
+  "palette": [
+    { "title": "Usage: show details", "command": "mod.open", "args": { "name": "usage" }, "words": "claude usage limits tokens quota rate 5 hour weekly" },
+    { "title": "Usage: refresh", "command": "usage.refresh", "words": "claude usage limits tokens refresh" }
+  ]
+}

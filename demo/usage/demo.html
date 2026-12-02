@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280, initial-scale=1">
+<meta name="demo-duration" content="18">
+<title>usage plugin demo</title>
+<style>
+  :root {
+    --bg: #1b1b1c; --chrome: #151516; --popover: #242426; --raised: #2f2f32; --hover: #333336; --border: #3a3a3e;
+    --fg: #ececec; --muted: #a0a0a6; --dim: #76767c; --accent: #8fb4e8; --warm: #e3b04f; --hot: #e0606f; --term: #121213;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1280px; height: 720px; overflow: hidden; background: #0c0c0d; }
+  body { font-family: -apple-system, "SF Pro Text", "Helvetica Neue", Arial, sans-serif; color: var(--fg); position: relative; }
+  .mono { font-family: "SF Mono", Menlo, Consolas, monospace; }
+  .window { position: absolute; left: 40px; top: 24px; width: 1200px; height: 628px; background: var(--bg); border-radius: 12px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.6); border: 1px solid #2c2c2f; }
+  .sidebar { position: absolute; left: 0; top: 0; bottom: 0; width: 190px; background: var(--chrome); padding: 14px 12px; font-size: 13px; }
+  .sidebar .brand { font-weight: 600; margin-bottom: 26px; display: flex; gap: 8px; align-items: center; }
+  .sidebar .brand i { width: 14px; height: 14px; border-radius: 4px; background: var(--fg); display: inline-block; }
+  .sidebar .label { color: var(--dim); font-size: 11px; margin-bottom: 8px; }
+  .sidebar .space { display: flex; gap: 8px; align-items: center; background: #232325; padding: 7px 8px; border-radius: 7px; }
+  .sidebar .space i { width: 18px; height: 18px; border-radius: 5px; background: #4aa3a0; color: #fff; font-style: normal; font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .main { position: absolute; left: 190px; right: 0; top: 0; bottom: 0; }
+  .tabbar { height: 38px; display: flex; gap: 6px; padding: 6px 10px; border-bottom: 1px solid #262629; }
+  .tab { height: 26px; padding: 0 12px; border-radius: 7px; display: flex; align-items: center; font-size: 12px; color: var(--fg); background: #2a2a2d; }
+  .terminal { position: absolute; left: 10px; right: 10px; top: 46px; bottom: 38px; background: var(--term); border-radius: 8px; border: 1px solid #262629; padding: 14px 16px; font-size: 13.5px; line-height: 21px; color: #d8d8da; white-space: pre; }
+  .terminal .prompt { color: #3fae6a; } .terminal .dimtxt { color: var(--dim); }
+  .status { position: absolute; left: 0; right: 0; bottom: 0; height: 28px; background: var(--chrome); border-top: 1px solid var(--border); display: flex; align-items: center; font-size: 11.8px; color: var(--muted); padding-left: 14px; }
+  .status .left { display: flex; gap: 16px; flex: 1; }
+  .status .cmds { color: var(--dim); margin-right: 16px; }
+  .usage { width: 190px; white-space: nowrap; height: 100%; padding: 0 14px; display: flex; align-items: center; justify-content: flex-end; gap: 10px; cursor: pointer; }
+  .usage.hover { color: var(--fg); }
+  .bars { display: flex; flex-direction: column; gap: 3px; }
+  .bar { position: relative; width: 56px; height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
+  .bar .fill { position: absolute; left: 0; top: 0; height: 4px; border-radius: 2px; }
+  .bar .tick { position: absolute; top: 0; width: 1px; height: 4px; background: var(--dim); }
+  .usage .pct { margin-right: 6px; } .usage .eta { color: var(--dim); }
+  .popover { position: absolute; right: 12px; bottom: 36px; width: 360px; height: 432px; padding: 20px; background: var(--popover); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 24px 70px rgba(0,0,0,.55); font-size: 13px; display: flex; flex-direction: column; gap: 16px; }
+  .popover .head { display: flex; align-items: center; }
+  .popover .title { font-size: 15px; font-weight: 600; flex: 1; }
+  .badge { height: 20px; padding: 0 8px; border-radius: 10px; background: var(--raised); font-size: 11px; color: var(--muted); display: flex; align-items: center; }
+  .win .row { display: flex; align-items: baseline; margin-bottom: 6px; }
+  .win .row b { flex: 1; font-weight: 600; } .win .row span { font-weight: 600; }
+  .win .bar { width: 100%; height: 6px; border-radius: 3px; } .win .bar .fill { height: 6px; border-radius: 3px; } .win .bar .tick { height: 6px; }
+  .win .sub { display: flex; margin-top: 6px; font-size: 11.5px; color: var(--muted); } .win .sub span:last-child { margin-left: auto; color: var(--dim); }
+  hr { border: 0; border-top: 1px solid var(--border); }
+  .stat { display: flex; font-size: 12px; margin-bottom: 6px; color: var(--muted); } .stat b { margin-left: auto; color: var(--fg); font-weight: 400; }
+  .split { display: flex; height: 6px; border-radius: 3px; overflow: hidden; gap: 1px; margin-bottom: 6px; }
+  .legend { display: flex; gap: 12px; font-size: 11.5px; color: var(--muted); } .legend i { display: inline-block; width: 6px; height: 6px; border-radius: 3px; margin-right: 5px; }
+  .foot { margin-top: auto; font-size: 11px; color: var(--dim); }
+  .btns { display: flex; justify-content: flex-end; gap: 4px; margin-top: -8px; } .btns span { padding: 0 10px; height: 26px; display: flex; align-items: center; border-radius: 6px; font-size: 12px; color: var(--muted); }
+  .cursor { position: absolute; width: 14px; height: 14px; border-radius: 7px; background: rgba(255,255,255,.9); box-shadow: 0 0 0 4px rgba(255,255,255,.25); }
+  .caption { position: absolute; left: 0; right: 0; top: 70px; text-align: center; }
+  .caption span { display: inline-block; padding: 9px 20px; border-radius: 10px; background: rgba(0,0,0,.72); border: 1px solid #333; color: #f2f2f2; font-size: 17px; font-weight: 500; }
+  .mock { position: absolute; right: 58px; top: 32px; font-size: 11px; color: var(--dim); }
+</style>
+</head>
+<body>
+<div class="window">
+  <div class="sidebar"><div class="brand"><i></i>Herdr</div><div class="label">Spaces</div><div class="space"><i>D</i>demo-app</div></div>
+  <div class="main">
+    <div class="tabbar"><div class="tab">claude</div></div>
+    <div class="terminal mono"><span class="prompt">demo-app</span> <span class="dimtxt">~/work</span> % claude
+<span class="dimtxt">Refactoring the invoice export, three files changed so far.</span></div>
+    <div class="status"><div class="left"><span>This computer</span><span>main</span><span>2 agents</span></div><span class="cmds">⌘⇧P  commands</span><div id="usage"></div></div>
+    <div id="popover"></div>
+  </div>
+</div>
+<div class="cursor" id="cursor"></div>
+<div class="caption" id="caption"></div>
+<div class="mock">mock data</div>
+<script>
+const EVENTS = [
+  [0.0, { caption: "Two thin bars at the right of the status bar: 5 hours and 7 days", f5: 0.14, e5: 0.1, fw: 0.08, eta: "4h 30m" }],
+  [4.0, { caption: "Usage grows, the colour stays calm", f5: 0.31, e5: 0.45, eta: "2h 45m" }],
+  [6.0, { f5: 0.34, e5: 0.5, fw: 0.11, eta: "2h 30m", caption: "Click for the details" }],
+  [6.6, { cursor: [1120, 634], hover: true }],
+  [7.4, { popover: true, caption: "" }],
+  [11.0, { popover: false, hover: false, cursor: null }],
+  [11.4, { caption: "Burn faster than the clock and the bar turns warm", f5: 0.52, e5: 0.3, eta: "3h 30m" }],
+  [14.0, { caption: "Red only when you are truly near the cap", f5: 0.94, e5: 0.8, fw: 0.34, eta: "1h 00m" }],
+];
+const BASE = { caption: "", f5: 0.14, e5: 0.1, fw: 0.08, eta: "4h 30m", popover: false, hover: false, cursor: null };
+const WARN = 0.7, CRITICAL = 0.92;
+
+function stateAt(t) { const s = { ...BASE }; for (const [at, p] of EVENTS) if (at <= t) Object.assign(s, p); return s; }
+function tone(f, e) { if (f >= CRITICAL) return "var(--hot)"; if (f >= WARN || (f >= 0.4 && f / e >= 1.25)) return "var(--warm)"; return "var(--accent)"; }
+const pct = (f) => `~${Math.round(f * 100)}%`;
+function bar(f, e, color) { return `<div class="bar"><div class="fill" style="width:${Math.round(56 * f)}px;background:${color}"></div>${e ? `<div class="tick" style="left:${Math.round(56 * e)}px"></div>` : ""}</div>`; }
+
+function usageHtml(s) {
+  const c5 = tone(s.f5, s.e5), cw = tone(s.fw, null);
+  const color = c5 === "var(--accent)" ? "var(--muted)" : c5;
+  return `<div class="usage${s.hover ? " hover" : ""}"><div class="bars">${bar(s.f5, s.e5, c5)}${bar(s.fw, null, cw)}</div><span class="pct" style="color:${color};margin:0">${pct(s.f5)}</span><span class="eta">${s.eta}</span></div>`;
+}
+
+function popoverHtml(s) {
+  const c5 = tone(s.f5, s.e5), cw = tone(s.fw, null);
+  const wide = (f, e, c) => bar(f, e, c).replace(/width:\d+px/, `width:${Math.round(318 * f)}px`).replace(/left:\d+px/, `left:${Math.round(318 * e)}px`);
+  return `<div class="popover">
+    <div class="head"><span class="title">Claude usage</span><span class="badge">estimate</span></div>
+    <div class="win"><div class="row"><b>5-hour window</b><span style="color:${c5}">${pct(s.f5)}</span></div><div class="bar" style="width:318px">${wide(s.f5, s.e5, c5).slice(wide(s.f5, s.e5, c5).indexOf('<div class="fill"'), -6)}</div>
+      <div class="sub"><span>resets in ${s.eta}, 15:00</span><span>of 3M cap</span></div></div>
+    <div class="win"><div class="row"><b>Weekly</b><span style="color:${cw}">${pct(s.fw)}</span></div><div class="bar" style="width:318px"><div class="fill" style="width:${Math.round(318 * s.fw)}px;background:${cw}"></div></div>
+      <div class="sub"><span>rolling 7 days</span><span>of 30M cap</span></div></div>
+    <hr>
+    <div><div class="stat"><span>Tokens today</span><b>${(s.f5 * 3).toFixed(1)}M</b></div><div class="stat"><span>Tokens, last 7 days</span><b>${(s.fw * 30).toFixed(1)}M</b></div></div>
+    <div><div class="split"><div style="flex:71;background:var(--accent)"></div><div style="flex:23;background:var(--muted)"></div><div style="flex:6;background:var(--dim)"></div></div>
+      <div class="legend"><span><i style="background:var(--accent)"></i>Sonnet 71%</span><span><i style="background:var(--muted)"></i>Opus 23%</span><span><i style="background:var(--dim)"></i>Haiku 6%</span></div></div>
+    <div class="foot">Counted from local transcripts, not by Anthropic</div>
+    <div class="btns"><span>Refresh  R</span><span>Close  Esc</span></div>
+  </div>`;
+}
+
+function draw(t) {
+  const s = stateAt(t);
+  document.getElementById("usage").innerHTML = usageHtml(s);
+  document.getElementById("popover").innerHTML = s.popover ? popoverHtml(s) : "";
+  document.getElementById("caption").innerHTML = s.caption ? `<span>${s.caption}</span>` : "";
+  const cur = document.getElementById("cursor");
+  cur.style.display = s.cursor ? "block" : "none";
+  if (s.cursor) { cur.style.left = s.cursor[0] + "px"; cur.style.top = s.cursor[1] + "px"; }
+}
+
+const params = new URLSearchParams(location.search);
+if (params.has("t")) draw(parseFloat(params.get("t")));
+else { const start = performance.now(); const tick = () => { draw(((performance.now() - start) / 1000) % 18); requestAnimationFrame(tick); }; tick(); }
+</script>
+</body>
+</html>
