@@ -1,0 +1,7 @@
+{
+  "show": ["fiveHour", "weekly"],
+  "showText": true,
+  "caps": { "fiveHour": 3000000, "weekly": 30000000 },
+  "thresholds": { "warn": 0.7, "critical": 0.92 },
+  "refreshSeconds": 60
+}
