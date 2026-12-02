@@ -2,8 +2,7 @@
   "place": "none",
   "title": "Notes",
   "focusable": true,
-  "overlay": { "kind": "window", "key": "notes", "width": 520, "height": 0.8 },
   "palette": [
-    { "title": "Notes", "command": "mod.open", "args": { "name": "notes" }, "words": "markdown notes obsidian vault editor wiki" }
+    { "title": "Notes: show panel", "command": "layout.show", "args": { "id": "notes" }, "words": "markdown notes obsidian vault editor wiki" }
   ]
 }

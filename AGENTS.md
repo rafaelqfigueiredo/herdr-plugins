@@ -8,7 +8,7 @@ Read `~/.config/herdr-app/AGENTS.md` for the app's own guide before changing any
 
 ```
 mods/<name>/          one folder per plugin, named in lowercase
-  mod.json            placement, overlay and command palette entries
+  mod.json            placement, command palette entries and, for popup plugins, the overlay
   main.js             the view only: layout, keys, calls into the app
   <logic>.js          plain modules with no `herdr` or `gpui-kit` imports
   <name>.example.json the optional user config, when the plugin has one

@@ -5,7 +5,7 @@ Browse a folder of notes, edit them with autosave, and preview them with Obsidia
 
 ![notes plugin demo](../../docs/notes/demo.gif)
 
-The recording is a scripted recreation of the panel with invented notes, not a capture of a real vault.
+The recording is a scripted recreation of the docked panel with invented notes, not a capture of a real vault.
 [MP4 version](../../docs/notes/demo.mp4).
 
 ## What it does
@@ -24,19 +24,32 @@ The recording is a scripted recreation of the panel with invented notes, not a c
 
 It works on macOS only, because it uses `osascript`, `open` and `trash` (macOS 14 or later).
 
-## Open it
+## Dock it
 
-Pick "Notes" in the command palette.
-It opens as a window you can drag by its header.
-Running it again closes it.
+Notes is a docked panel, not a window.
+Add a block with `{ "mod": "notes" }` to a layout in `~/.config/herdr-app/layouts/`.
+Shipped layouts are read-only, so clone one first:
 
-To keep it docked instead, add a block with `{ "mod": "notes" }` to a layout in `~/.config/herdr-app/layouts/`.
+```sh
+herdr-app do layout.clone '{"name":"main","as":"work"}'
+```
 
-To toggle the preview with a key, add this to `~/.config/herdr-app/keys.json`:
+Then add the block next to the main pane in `work.json`:
 
 ```json
-"mod:notes": { "cmd-e": "notes.preview" }
+{ "id": "notes", "type": "block", "size": { "px": 380 }, "min": 260, "max": 900, "content": { "mod": "notes" } }
 ```
+
+Cloning also selects the layout, so it stays your default.
+
+To show or hide the panel with a key, and to toggle the preview, add this to the `global` section of `~/.config/herdr-app/keys.json`:
+
+```json
+"cmd-shift-e": "layout.toggle:notes",
+"cmd-e": "notes.preview"
+```
+
+The command palette entry "Notes: show panel" shows the panel when it is hidden.
 
 ## Keys
 
@@ -45,9 +58,10 @@ To toggle the preview with a key, add this to `~/.config/herdr-app/keys.json`:
 | Up, Down, Home, End | Move in the tree |
 | Right, Left | Open or close a folder, or go to its parent |
 | Enter, Space | Open the note or toggle the folder |
-| Esc | Back to the tree from a note, or close the window from the tree |
+| Esc | Back to the tree from a note |
 | Enter in the preview | Back to editing |
 | Cmd+E (if bound) | Switch between Edit and Preview |
+| Cmd+Shift+E (if bound) | Show or hide the panel |
 
 Every key has a button: the back arrow, Edit and Preview, and the icons on each row.
 

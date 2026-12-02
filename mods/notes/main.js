@@ -1,7 +1,7 @@
 // A Markdown notes panel: a file tree of one folder, and an editor that autosaves.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState, Input, InputState, TextView, ScrollHandle } from "gpui-base";
-import { home, appHome, exec, readTextFile, writeTextFile, watchFolder, theme, settings, layout, checking, nextCommand, run, spaces, props, closeOverlay } from "herdr";
+import { home, appHome, exec, readTextFile, writeTextFile, watchFolder, theme, settings, layout, checking, nextCommand, run, spaces } from "herdr";
 import { readdir } from "fs/promises";
 import { NoteDocument } from "./document.js";
 import { treeKey } from "./keys.js";
@@ -46,7 +46,6 @@ export default class Notes extends View {
     this.pendingConfig = null;
     this.actions = [];
     this.wake = null; // ends the wait on the old folder when the folder changes
-    this.overlay = props()?.overlay ?? null;
     this.entries = new Map();
     this.open = new Set();
     this.loaded = false;
@@ -151,10 +150,6 @@ export default class Notes extends View {
       this.deleting = null;
       cx.stop_propagation();
       return void cx.notify();
-    }
-    if (e.key === "escape" && this.overlay) {
-      cx.stop_propagation();
-      return void closeOverlay(this.overlay);
     }
     const next = treeKey(this.flat, this.open, this.cursor, e.key);
     if (!next) return;
@@ -905,12 +900,9 @@ export default class Notes extends View {
           : [
             this.action(t, "notes-new-note", "new-note", "New note", (cx) => this.startForm("note", "", cx)),
             this.action(t, "notes-new-folder", "new-folder", "New folder", (cx) => this.startForm("folder", "", cx)),
-          ])
-        .children(this.overlay ? [this.action(t, "notes-close", "close", "Close (Esc)", () => closeOverlay(this.overlay))] : []))
+          ]))
       .children(notice ? [notice] : [])
-      // In a window, a press that is not stopped drags the window: only the header should.
       .child(v_flex().id("notes-content").flex_1().min_h(0)
-        .when(Boolean(this.overlay), (el) => el.on_mouse_down("left", (_e, cx) => cx.stop_propagation()))
         .child(doc && this.preview
         ? v_flex().id("notes-preview").flex_1().min_h(0).overflow_y_scrollbar().p(14).font_family(PREVIEW_FONT)
           .track_focus(this.handle).on_key_down((e, cx) => this.key(e, cx))
