@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280, initial-scale=1">
+<meta name="demo-duration" content="22.5">
+<title>k8s plugin demo</title>
+<style>
+  :root {
+    --bg: #1b1b1c;
+    --chrome: #151516;
+    --popover: #242426;
+    --raised: #2f2f32;
+    --hover: #333336;
+    --border: #3a3a3e;
+    --fg: #ececec;
+    --muted: #a0a0a6;
+    --dim: #76767c;
+    --accent: #5b8def;
+    --prod: #d9707f;
+    --good: #3fae6a;
+    --warn: #e3b04f;
+    --bad: #e0606f;
+    --term: #121213;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1280px; height: 720px; overflow: hidden; background: #0c0c0d; }
+  body { font-family: -apple-system, "SF Pro Text", "Helvetica Neue", Arial, sans-serif; color: var(--fg); position: relative; }
+  .mono { font-family: "SF Mono", Menlo, Consolas, monospace; }
+
+  .window { position: absolute; left: 40px; top: 24px; width: 1200px; height: 628px; background: var(--bg); border-radius: 12px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.6); border: 1px solid #2c2c2f; }
+  .sidebar { position: absolute; left: 0; top: 0; bottom: 0; width: 190px; background: var(--chrome); padding: 14px 12px; font-size: 13px; }
+  .sidebar .brand { font-weight: 600; margin-bottom: 26px; display: flex; gap: 8px; align-items: center; }
+  .sidebar .brand i { width: 14px; height: 14px; border-radius: 4px; background: var(--fg); display: inline-block; }
+  .sidebar .label { color: var(--dim); font-size: 11px; margin-bottom: 8px; }
+  .sidebar .space { display: flex; gap: 8px; align-items: center; background: #232325; padding: 7px 8px; border-radius: 7px; }
+  .sidebar .space i { width: 18px; height: 18px; border-radius: 5px; background: #4aa3a0; color: #fff; font-style: normal; font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .main { position: absolute; left: 190px; right: 0; top: 0; bottom: 0; }
+  .tabbar { height: 38px; display: flex; gap: 6px; padding: 6px 10px; border-bottom: 1px solid #262629; }
+  .tab { height: 26px; padding: 0 12px; border-radius: 7px; display: flex; align-items: center; font-size: 12px; color: var(--muted); background: transparent; white-space: nowrap; }
+  .tab.active { background: #2a2a2d; color: var(--fg); }
+  .terminal { position: absolute; left: 10px; right: 10px; top: 46px; bottom: 34px; background: var(--term); border-radius: 8px; border: 1px solid #262629; padding: 14px 16px; font-size: 13.5px; line-height: 21px; color: #d8d8da; overflow: hidden; white-space: pre; }
+  .terminal .prompt { color: var(--good); }
+  .terminal .dimtxt { color: var(--dim); }
+  .terminal .out { color: #9fc5ff; }
+  .statusbar { position: absolute; left: 10px; bottom: 8px; font-size: 11px; color: var(--dim); }
+
+  .popup { position: absolute; left: 50%; top: 56px; margin-left: -340px; width: 680px; background: var(--popover); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 24px 70px rgba(0,0,0,.55); overflow: hidden; font-size: 13px; }
+  .popup .head { display: flex; align-items: center; gap: 8px; padding: 14px 14px 0; }
+  .popup .head .title { font-size: 15px; font-weight: 600; margin-right: 6px; }
+  .chip { height: 26px; padding: 0 11px; border-radius: 13px; border: 1px solid var(--border); display: flex; align-items: center; font-size: 12px; color: var(--muted); }
+  .chip.prod { color: var(--prod); }
+  .chip.active { color: #fff; font-weight: 600; background: var(--accent); border-color: var(--accent); }
+  .chip.active.prod { background: var(--prod); border-color: var(--prod); }
+  .nschip { margin-left: auto; height: 26px; padding: 0 11px; border-radius: 13px; background: var(--raised); display: flex; gap: 6px; align-items: center; font-size: 12px; }
+  .nschip span { color: var(--dim); }
+  .banner { margin: 10px 14px 0; padding: 4px 10px; border-radius: 6px; background: var(--prod); font-size: 11px; font-weight: 600; color: #fff; }
+  .input { margin: 10px 14px; height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--accent); background: #1b1b1c; display: flex; align-items: center; font-size: 12.8px; }
+  .input.prod { border-color: var(--prod); }
+  .input .ph { color: var(--dim); }
+  .input .caret { width: 1px; height: 16px; background: var(--fg); margin-left: 1px; }
+  .list { height: 296px; overflow: hidden; padding: 0 4px; }
+  .row { height: 32px; margin-bottom: 1px; padding: 0 10px; display: flex; align-items: center; gap: 10px; border-radius: 7px; }
+  .row.sel { background: var(--hover); }
+  .row .dot { width: 12px; flex: none; font-size: 11px; }
+  .row .name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .name.off { color: var(--muted); }
+  .row .act { font-size: 11px; color: var(--accent); }
+  .row .act.armed { color: var(--prod); }
+  .row .c1 { width: 34px; font-size: 12px; color: var(--dim); }
+  .row .c2 { width: 110px; font-size: 12px; }
+  .row .c3 { width: 28px; font-size: 12px; color: var(--dim); }
+  .row .c3.warn { color: var(--warn); }
+  .row .c4 { width: 34px; font-size: 12px; color: var(--dim); }
+  .good { color: var(--good); } .warnc { color: var(--warn); } .badc { color: var(--bad); }
+  .message { padding: 16px 14px; font-size: 12.5px; color: var(--dim); }
+  .footer { display: flex; gap: 12px; padding: 9px 14px; border-top: 1px solid var(--border); font-size: 11px; color: var(--dim); }
+  .footer .h { display: flex; gap: 5px; align-items: center; white-space: nowrap; }
+  .footer kbd { font: inherit; padding: 1px 5px; border-radius: 4px; background: var(--raised); color: var(--muted); }
+  .footer.armed { background: var(--prod); color: #fff; font-size: 12px; font-weight: 600; border-top: 0; }
+
+  .keycaps { position: absolute; right: 56px; bottom: 74px; display: flex; gap: 6px; }
+  .keycaps span { min-width: 38px; height: 34px; padding: 0 10px; border-radius: 8px; background: rgba(255,255,255,.92); color: #111; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 10px rgba(0,0,0,.4); }
+  .caption { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; }
+  .caption span { display: inline-block; padding: 9px 20px; border-radius: 10px; background: rgba(0,0,0,.72); border: 1px solid #333; color: #f2f2f2; font-size: 17px; font-weight: 500; }
+  .mock { position: absolute; right: 58px; top: 32px; font-size: 11px; color: var(--dim); }
+</style>
+</head>
+<body>
+<div class="window">
+  <div class="sidebar">
+    <div class="brand"><i></i>Herdr</div>
+    <div class="label">Spaces</div>
+    <div class="space"><i>D</i>demo-app</div>
+  </div>
+  <div class="main">
+    <div class="tabbar" id="tabbar"></div>
+    <div class="terminal mono" id="terminal"></div>
+    <div class="statusbar">This computer</div>
+  </div>
+  <div id="popup"></div>
+</div>
+<div class="keycaps" id="keycaps"></div>
+<div class="caption" id="caption"></div>
+<div class="mock">mock data</div>
+
+<script>
+const PODS = {
+  staging: [
+    ["backend-5d9c7b6f4-x8k2m", "1/1", "Running", 0, "2d"],
+    ["backend-5d9c7b6f4-q7t9z", "1/1", "Running", 0, "2d"],
+    ["backend-pg-1", "1/1", "Running", 0, "41d"],
+    ["backend-pg-2", "1/1", "Running", 0, "41d"],
+    ["web-9f6b7d8c4-n5h2q", "1/1", "Running", 0, "2d"],
+    ["worker-6b8f5d77c-9wqlp", "1/1", "Running", 1, "2d"],
+    ["cache-6d4f8c7b5-v9m2x", "2/2", "Running", 0, "13d"],
+    ["search-master-0", "1/1", "Running", 0, "13d"],
+    ["mailer-8c5d6b7f9-j4w6r", "0/1", "CrashLoopBackOff", 14, "3h"],
+  ],
+  production: [
+    ["backend-7b8d6c9f5-m4v2c", "1/1", "Running", 0, "6d"],
+    ["backend-7b8d6c9f5-r9x7j", "1/1", "Running", 0, "6d"],
+    ["backend-7b8d6c9f5-t5k8w", "1/1", "Running", 0, "1d"],
+    ["backend-pg-1", "1/1", "Running", 0, "120d"],
+    ["backend-pg-2", "1/1", "Running", 0, "120d"],
+    ["web-84c9f6d7b-h2p6n", "1/1", "Running", 0, "6d"],
+    ["web-84c9f6d7b-z8c4b", "1/1", "Running", 0, "6d"],
+    ["worker-5f7c8b6d9-d3s9k", "1/1", "Running", 0, "6d"],
+    ["cache-5b7d9f6c8-k3t8p", "2/2", "Running", 0, "30d"],
+  ],
+};
+const HINTS = [["↵", "open"], ["⌃S", "shell"], ["⌃L", "logs"], ["⌃E", "describe"], ["⌃O", "rails console"], ["⇥", "context"], ["/", "namespace"], ["⌃R", "refresh"]];
+
+const EVENTS = [
+  [0.0, { caption: "Press Cmd+K in Herdr" }],
+  [0.7, { keys: ["⌘", "K"] }],
+  [1.0, { popup: true, ctx: "staging", loading: true, keys: null }],
+  [1.5, { loading: false }],
+  [2.4, { caption: "Type to filter pods" }],
+  [2.8, { filter: "b", keys: ["B"] }],
+  [3.0, { filter: "ba", keys: ["A"] }],
+  [3.2, { filter: "bac", keys: ["C"] }],
+  [3.4, { filter: "back", keys: ["K"] }],
+  [3.8, { keys: null }],
+  [4.4, { caption: "Enter runs the default action: a Rails console for backend pods" }],
+  [5.2, { keys: ["↓"], sel: 1 }],
+  [5.7, { keys: ["↑"], sel: 0 }],
+  [6.1, { keys: null }],
+  [6.6, { keys: ["↵"] }],
+  [6.9, { popup: false, keys: null, tabs: ["zsh", "staging console backend-5d9c7b6f4-x8k2m"], term: "console-staging", caption: "A new tab opens, connected to the pod" }],
+  [10.6, { caption: "Production is guarded" }],
+  [11.0, { keys: ["⌘", "K"] }],
+  [11.3, { popup: true, ctx: "staging", filter: "", sel: 0, loading: false, keys: null }],
+  [12.0, { caption: "Tab switches context, without touching your kubectl config" }],
+  [12.4, { keys: ["⇥"] }],
+  [12.6, { ctx: "production", loading: true, keys: null }],
+  [13.1, { loading: false }],
+  [14.0, { keys: ["B"], filter: "b" }],
+  [14.2, { keys: ["A"], filter: "ba" }],
+  [14.4, { keys: ["C"], filter: "bac" }],
+  [14.6, { keys: ["K"], filter: "back" }],
+  [15.0, { keys: null }],
+  [15.6, { keys: ["↵"] }],
+  [15.9, { armed: true, keys: null, caption: "On production, Enter needs a second Enter" }],
+  [18.0, { keys: ["↵"] }],
+  [18.3, { popup: false, armed: false, keys: null, tabs: ["zsh", "staging console backend-5d9c7b6f4-x8k2m", "production console backend-7b8d6c9f5-m4v2c"], term: "console-production", caption: "Same flow, with the production safety net" }],
+];
+const DURATION = 22.5;
+
+const BASE = { caption: "", keys: null, popup: false, ctx: "staging", loading: false, filter: "", sel: 0, armed: false, tabs: [], term: "idle" };
+
+function stateAt(t) {
+  const s = { ...BASE };
+  for (const [at, patch] of EVENTS) if (at <= t) Object.assign(s, patch);
+  s.tabs = s.tabs.length ? s.tabs : ["zsh"];
+  s.activeTab = s.tabs.length - 1;
+  s.since = (() => {
+    let last = 0;
+    for (const [at, patch] of EVENTS) if (at <= t && ("term" in patch)) last = at;
+    return t - last;
+  })();
+  return s;
+}
+
+function terminalHtml(s) {
+  const p = '<span class="prompt">demo-app</span> <span class="dimtxt">~/work</span> % ';
+  if (s.term === "idle") return `${p}`;
+  const label = s.term === "console-production" ? "production" : "staging";
+  const lines = [`${p}<span class="dimtxt">kubectl --context acme-${label} -n app exec -it ${s.tabs[s.activeTab].split(" ").pop()} -- bundle exec rails c</span>`];
+  const at = s.since;
+  if (at > 0.5) lines.push(`Loading ${label} environment (Rails 7.1.3)`);
+  if (at > 1.2) lines.push(`<span class="prompt">irb(main):001&gt;</span> ` + (label === "staging" ? "User.count".slice(0, Math.max(0, Math.floor((at - 1.4) * 14))) : "Order.where(status: :pending).count".slice(0, Math.max(0, Math.floor((at - 1.4) * 18)))));
+  if (label === "staging" && at > 2.6) lines.push(`<span class="out">=&gt; 1284</span>`);
+  if (label === "staging" && at > 2.8) lines.push(`<span class="prompt">irb(main):002&gt;</span> `);
+  if (label === "production" && at > 3.2) lines.push(`<span class="out">=&gt; 37</span>`);
+  return lines.join("\n");
+}
+
+function rowHtml(pod, i, s) {
+  const [name, ready, status, restarts, age] = pod;
+  const tone = status === "Running" ? "good" : "badc";
+  const sel = i === s.sel;
+  const prod = s.ctx === "production";
+  const action = /^backend-\d|^backend-[a-z0-9]{8,}/.test(name) ? "rails console" : "shell";
+  return `<div class="row${sel ? " sel" : ""}">
+    <span class="dot ${tone}">●</span>
+    <span class="name${status === "Running" ? "" : " off"}">${name}</span>
+    ${sel ? `<span class="act${s.armed ? " armed" : ""}">↵ ${action}</span>` : ""}
+    <span class="c1">${ready}</span><span class="c2 ${tone}">${status}</span>
+    <span class="c3${restarts > 0 ? " warn" : ""}">${restarts}</span><span class="c4">${age}</span>
+  </div>`;
+}
+
+function popupHtml(s) {
+  const prod = s.ctx === "production";
+  const pods = PODS[s.ctx].filter((p) => p[0].includes(s.filter));
+  const list = s.loading
+    ? `<div class="message">Loading pods from ${s.ctx}…</div>`
+    : pods.map((p, i) => rowHtml(p, i, s)).join("");
+  const armedPod = pods[s.sel];
+  const footer = s.armed && prod
+    ? `<div class="footer armed">PRODUCTION: press Enter again to run on ${armedPod[0]}, any other key cancels</div>`
+    : `<div class="footer">${HINTS.map(([k, l]) => `<span class="h"><kbd>${k}</kbd>${l}</span>`).join("")}</div>`;
+  return `<div class="popup">
+    <div class="head"><span class="title">Pods</span>
+      <span class="chip ${s.ctx === "staging" ? "active" : ""}">staging</span>
+      <span class="chip prod ${prod ? "active" : ""}">production</span>
+      <span class="nschip"><span>ns</span>app<span style="font-size:10px">▾</span></span></div>
+    ${prod ? '<div class="banner">PRODUCTION</div>' : ""}
+    <div class="input${prod ? " prod" : ""}">${s.filter ? `${s.filter}<i class="caret"></i>` : '<span class="ph">Filter pods…&nbsp;&nbsp; type / to switch namespace</span>'}</div>
+    <div class="list">${list}</div>
+    ${footer}
+  </div>`;
+}
+
+function draw(t) {
+  const s = stateAt(t);
+  document.getElementById("tabbar").innerHTML = s.tabs.map((name, i) => `<div class="tab${i === s.activeTab ? " active" : ""}">${name}</div>`).join("");
+  document.getElementById("terminal").innerHTML = terminalHtml(s);
+  document.getElementById("popup").innerHTML = s.popup ? popupHtml(s) : "";
+  document.getElementById("keycaps").innerHTML = s.keys ? s.keys.map((k) => `<span>${k}</span>`).join("") : "";
+  document.getElementById("caption").innerHTML = s.caption ? `<span>${s.caption}</span>` : "";
+}
+
+const params = new URLSearchParams(location.search);
+if (params.has("t")) {
+  draw(parseFloat(params.get("t")));
+} else {
+  const start = performance.now();
+  const tick = () => { draw(((performance.now() - start) / 1000) % DURATION); requestAnimationFrame(tick); };
+  tick();
+}
+</script>
+</body>
+</html>

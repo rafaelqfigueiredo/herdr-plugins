@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "title": "Kubernetes pods",
+  "overlay": { "kind": "popup", "at": "top", "offset": 40, "width": 760, "height": 0.8 },
+  "palette": [
+    { "title": "Kubernetes pods", "command": "mod.open", "args": { "name": "k8s" }, "words": "kubectl k8s pods rails console exec logs kubectx" }
+  ]
+}

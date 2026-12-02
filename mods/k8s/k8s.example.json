@@ -1,0 +1,13 @@
+{
+  "namespace": "app",
+  "production": "prod",
+  "contexts": { "hide": ["minikube", "docker-desktop"] },
+  "actions": {
+    "console": { "label": "rails console", "exec": ["bundle", "exec", "rails", "c"], "key": "ctrl-o" }
+  },
+  "rules": [
+    { "pod": "(^|-)backend(-|$)", "default": "console" },
+    { "pod": ".*", "default": "shell" }
+  ],
+  "refreshSeconds": 5
+}
