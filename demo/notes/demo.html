@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280, initial-scale=1">
+<meta name="demo-duration" content="21">
+<title>notes plugin demo</title>
+<style>
+  :root {
+    --bg: #1b1b1c;
+    --chrome: #151516;
+    --panel: #1d1d1f;
+    --surface: #252528;
+    --raised: #2f2f32;
+    --hover: #333336;
+    --border: #3a3a3e;
+    --fg: #ececec;
+    --muted: #a0a0a6;
+    --dim: #76767c;
+    --accent: #5b8def;
+    --good: #3fae6a;
+    --warn: #e3b04f;
+    --term: #121213;
+    --h: #7aa7ff;
+    --strong: #e3c06f;
+    --list: #6cc7c0;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1280px; height: 720px; overflow: hidden; background: #0c0c0d; }
+  body { font-family: -apple-system, "SF Pro Text", "Helvetica Neue", Arial, sans-serif; color: var(--fg); position: relative; }
+  .mono { font-family: "SF Mono", Menlo, Consolas, monospace; }
+
+  .window { position: absolute; left: 40px; top: 24px; width: 1200px; height: 628px; background: var(--bg); border-radius: 12px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.6); border: 1px solid #2c2c2f; }
+  .sidebar { position: absolute; left: 0; top: 0; bottom: 0; width: 190px; background: var(--chrome); padding: 14px 12px; font-size: 13px; }
+  .sidebar .brand { font-weight: 600; margin-bottom: 26px; display: flex; gap: 8px; align-items: center; }
+  .sidebar .brand i { width: 14px; height: 14px; border-radius: 4px; background: var(--fg); display: inline-block; }
+  .sidebar .label { color: var(--dim); font-size: 11px; margin-bottom: 8px; }
+  .sidebar .space { display: flex; gap: 8px; align-items: center; background: #232325; padding: 7px 8px; border-radius: 7px; }
+  .sidebar .space i { width: 18px; height: 18px; border-radius: 5px; background: #8a6fd1; color: #fff; font-style: normal; font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .main { position: absolute; left: 190px; right: 0; top: 0; bottom: 0; }
+  .tabbar { height: 38px; display: flex; gap: 6px; padding: 6px 10px; border-bottom: 1px solid #262629; }
+  .tab { height: 26px; padding: 0 12px; border-radius: 7px; display: flex; align-items: center; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .tab.active { background: #2a2a2d; color: var(--fg); }
+  .terminal { position: absolute; left: 10px; right: 10px; top: 46px; bottom: 34px; background: var(--term); border-radius: 8px; border: 1px solid #262629; padding: 14px 16px; font-size: 13.5px; line-height: 21px; color: #d8d8da; overflow: hidden; white-space: pre; }
+  .terminal .prompt { color: var(--good); }
+  .terminal .dimtxt { color: var(--dim); }
+  .terminal .agent { color: #e08a5f; }
+  .statusbar { position: absolute; left: 10px; bottom: 8px; font-size: 11px; color: var(--dim); }
+
+  .palette { position: absolute; left: 50%; top: 60px; margin-left: -280px; width: 560px; background: #242426; border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 24px 70px rgba(0,0,0,.55); overflow: hidden; font-size: 13px; }
+  .palette .input { margin: 10px; height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--accent); background: #1b1b1c; display: flex; align-items: center; }
+  .palette .caret { width: 1px; height: 16px; background: var(--fg); margin-left: 1px; }
+  .palette .item { margin: 0 6px 6px; height: 32px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; border-radius: 7px; background: var(--hover); }
+  .palette .item span { color: var(--dim); font-size: 11px; }
+
+  .notes { position: absolute; left: 520px; top: 70px; width: 600px; height: 520px; background: var(--panel); border: 1px solid var(--accent); border-radius: 10px; box-shadow: 0 24px 70px rgba(0,0,0,.55); overflow: hidden; font-size: 13px; display: flex; flex-direction: column; }
+  .nhead { height: 34px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-bottom: 1px solid var(--border); font-size: 12px; }
+  .nhead .back { color: var(--muted); padding: 0 4px; }
+  .nhead .title { flex: 1; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nhead .status { color: var(--dim); }
+  .btn { height: 22px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--raised); display: flex; align-items: center; font-size: 12px; }
+  .btn.press { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .ico { width: 14px; height: 14px; color: var(--dim); flex: none; }
+  .tree { padding: 6px; }
+  .row { height: 28px; display: flex; align-items: center; gap: 7px; padding: 0 8px; border-radius: 7px; }
+  .row.cur { background: var(--hover); outline: 1px solid var(--accent); outline-offset: -1px; }
+  .row .chev { width: 12px; color: var(--dim); font-size: 9px; text-align: center; }
+  .row .name { flex: 1; }
+  .editor { flex: 1; padding: 12px 16px; font-size: 13px; line-height: 21px; white-space: pre-wrap; }
+  .editor .h { color: var(--h); font-weight: 600; }
+  .editor .s { color: var(--strong); }
+  .editor .l { color: var(--list); }
+  .editor .q { color: var(--dim); }
+  .editor .k { color: var(--h); }
+  .editor .caret { display: inline-block; width: 1px; height: 15px; background: var(--fg); vertical-align: -2px; }
+  .preview { flex: 1; padding: 14px; font-size: 13.5px; line-height: 21px; display: flex; flex-direction: column; gap: 12px; }
+  .preview h1 { font-size: 22px; line-height: 28px; }
+  .preview h2 { font-size: 16px; }
+  .preview ul { padding-left: 20px; }
+  .preview a { color: var(--accent); text-decoration: underline; }
+  .preview a.hot { background: rgba(91,141,239,.25); border-radius: 3px; }
+  .callout { background: var(--surface); border-left: 3px solid var(--accent); border-radius: 4px; padding: 10px 12px; }
+  .callout.warning { border-color: var(--warn); }
+  .callout b { display: block; margin-bottom: 4px; }
+
+  .keycaps { position: absolute; right: 56px; bottom: 74px; display: flex; gap: 6px; }
+  .keycaps span { min-width: 38px; height: 34px; padding: 0 10px; border-radius: 8px; background: rgba(255,255,255,.92); color: #111; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 10px rgba(0,0,0,.4); }
+  .caption { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; }
+  .caption span { display: inline-block; padding: 9px 20px; border-radius: 10px; background: rgba(0,0,0,.72); border: 1px solid #333; color: #f2f2f2; font-size: 17px; font-weight: 500; }
+  .mock { position: absolute; right: 58px; top: 32px; font-size: 11px; color: var(--dim); }
+</style>
+</head>
+<body>
+<div class="window">
+  <div class="sidebar">
+    <div class="brand"><i></i>Herdr</div>
+    <div class="label">Spaces</div>
+    <div class="space"><i>N</i>notes</div>
+  </div>
+  <div class="main">
+    <div class="tabbar" id="tabbar"></div>
+    <div class="terminal mono" id="terminal"></div>
+    <div class="statusbar">This computer</div>
+  </div>
+  <div id="overlay"></div>
+</div>
+<div class="keycaps" id="keycaps"></div>
+<div class="caption" id="caption"></div>
+<div class="mock">mock data</div>
+<script>
+const ICON = {
+  folder: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>',
+  file: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>',
+  plus: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M12 12v6M9 15h6"/></svg>',
+  close: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>',
+};
+
+const TREE = (open) => [
+  { path: "Recipes", name: "Recipes", dir: true, depth: 0 },
+  { path: "Trips", name: "Trips", dir: true, depth: 0 },
+  ...(open ? [
+    { path: "Trips/packing-list.md", name: "packing-list.md", depth: 1 },
+    { path: "Trips/trip-planning.md", name: "trip-planning.md", depth: 1 },
+  ] : []),
+  { path: "reading-list.md", name: "reading-list.md", depth: 0 },
+  { path: "todo.md", name: "todo.md", depth: 0 },
+];
+
+const ADDED = "- Book the ferry to the islands";
+
+const EVENTS = [
+  [0.0, { caption: "Open Notes from the command palette" }],
+  [0.5, { keys: ["⌘", "⇧", "P"] }],
+  [0.9, { palette: "", keys: null }],
+  [1.3, { palette: "n" }], [1.45, { palette: "no" }], [1.6, { palette: "not" }], [1.75, { palette: "note" }],
+  [2.3, { keys: ["↵"] }],
+  [2.5, { palette: null, notes: "tree", cursor: "Recipes", keys: null, caption: "A window with your notes folder" }],
+  [3.6, { keys: ["↓"], cursor: "Trips" }],
+  [4.0, { keys: ["→"], open: true }],
+  [4.4, { keys: ["↓"], cursor: "Trips/packing-list.md" }],
+  [4.7, { keys: ["↓"], cursor: "Trips/trip-planning.md" }],
+  [5.1, { keys: ["↵"] }],
+  [5.3, { notes: "edit", keys: null, caption: "Edit with autosave" }],
+  [6.0, { typed: 1 }],
+  [7.6, { status: "Edited" }],
+  [8.3, { status: "Saved" }],
+  [8.9, { caption: "Preview shows callouts and wikilinks" }],
+  [9.3, { keys: ["⌘", "E"] }],
+  [9.5, { notes: "preview", keys: null }],
+  [11.4, { hot: true, caption: "Click a wikilink to open that note" }],
+  [12.4, { note: "packing", hot: false }],
+  [13.9, { caption: "Run your own actions, like a Claude Code skill" }],
+  [14.6, { note: "trip", notes: "edit" }],
+  [15.4, { press: true }],
+  [15.8, { notes: null, press: false, tabs: ["zsh", "Tidy trip-planning.md"], term: "agent", caption: "A new tab runs it on the saved note" }],
+];
+const DURATION = 21;
+
+const BASE = { caption: "", keys: null, palette: null, notes: null, cursor: null, open: false, typed: 0, status: "Saved", note: "trip", hot: false, press: false, tabs: ["zsh"], term: "idle" };
+
+function stateAt(t) {
+  const s = { ...BASE };
+  let typedAt = null, termAt = 0;
+  for (const [at, patch] of EVENTS) if (at <= t) {
+    Object.assign(s, patch);
+    if ("typed" in patch) typedAt = at;
+    if ("term" in patch) termAt = at;
+  }
+  s.typedChars = typedAt === null ? 0 : Math.min(ADDED.length, Math.floor((t - typedAt) * 26));
+  s.since = t - termAt;
+  return s;
+}
+
+function treeHtml(s) {
+  return `<div class="tree">${TREE(s.open).map((r) => `<div class="row${s.cursor === r.path ? " cur" : ""}" style="padding-left:${8 + r.depth * 18}px">
+    <span class="chev">${r.dir ? (r.path === "Trips" && s.open ? "▼" : "▶") : ""}</span>${r.dir ? ICON.folder : ICON.file}<span class="name">${r.name}</span></div>`).join("")}</div>`;
+}
+
+function editorHtml(s) {
+  if (s.note === "packing") return "";
+  const added = ADDED.slice(0, s.typedChars);
+  return `<div class="editor mono"><span class="h"># Lisbon in May</span>
+
+Four days, mostly on foot.
+
+<span class="q">&gt; [!warning] Before booking</span>
+<span class="q">&gt; Trams are packed after 10am.</span>
+
+<span class="h">## Plan</span>
+<span class="l">-</span> Day 1: Alfama and the castle
+<span class="l">-</span> Day 2: Belém, <span class="s">**pastéis**</span> at 9am
+<span class="l">-</span> Pack with <span class="k">[[packing-list]]</span>
+${added ? `<span class="l">-</span>${added.slice(1)}` : ""}${s.notes === "edit" && s.status !== "Saved" || s.typedChars < ADDED.length ? '<span class="caret"></span>' : ""}</div>`;
+}
+
+function previewHtml(s) {
+  if (s.note === "packing") return `<div class="preview"><h1>Packing list</h1>
+    <div class="callout"><b>Tip</b>Roll clothes, don't fold them.</div>
+    <ul><li>Walking shoes</li><li>Rain jacket</li><li>Power adapter (type F)</li><li>Sunscreen</li></ul></div>`;
+  return `<div class="preview"><h1>Lisbon in May</h1><div>Four days, mostly on foot.</div>
+    <div class="callout warning"><b>Before booking</b>Trams are packed after 10am.</div>
+    <h2>Plan</h2>
+    <ul><li>Day 1: Alfama and the castle</li><li>Day 2: Belém, <b>pastéis</b> at 9am</li>
+    <li>Pack with <a class="${s.hot ? "hot" : ""}">packing-list</a></li><li>Book the ferry to the islands</li></ul></div>`;
+}
+
+function notesHtml(s) {
+  const path = s.note === "packing" ? "Trips/packing-list.md" : "Trips/trip-planning.md";
+  const head = s.notes === "tree"
+    ? `<span class="title">Notes</span><span class="status">~/Notes</span>${ICON.plus}${ICON.folder}${ICON.close}`
+    : `<span class="back">←</span><span class="title">${path}</span><span class="status">${s.status}</span>
+       <span class="btn">${s.notes === "preview" ? "Edit" : "Preview"}</span><span class="btn${s.press ? " press" : ""}">${s.press ? "Starting…" : "Tidy"}</span>${ICON.close}`;
+  const body = s.notes === "tree" ? treeHtml(s) : s.notes === "edit" ? editorHtml(s) : previewHtml(s);
+  return `<div class="notes"><div class="nhead">${head}</div>${body}</div>`;
+}
+
+function terminalHtml(s) {
+  const p = '<span class="prompt">notes</span> <span class="dimtxt">~/Notes</span> % ';
+  if (s.term === "idle") return p;
+  const lines = [`${p}<span class="dimtxt">claude</span>`];
+  if (s.since > 0.6) lines.push('<span class="agent">&gt;</span> /tidy-note Trips/trip-planning.md');
+  if (s.since > 1.4) lines.push('<span class="dimtxt">  Reading Trips/trip-planning.md</span>');
+  if (s.since > 2.4) lines.push('<span class="dimtxt">  Grouping the plan by day and fixing two typos</span>');
+  return lines.join("\n");
+}
+
+function draw(t) {
+  const s = stateAt(t);
+  document.getElementById("tabbar").innerHTML = s.tabs.map((name, i) => `<div class="tab${i === s.tabs.length - 1 ? " active" : ""}">${name}</div>`).join("");
+  document.getElementById("terminal").innerHTML = terminalHtml(s);
+  const palette = s.palette === null ? "" : `<div class="palette"><div class="input">${s.palette}<i class="caret"></i></div>${s.palette.length >= 3 ? '<div class="item">Notes<span>Mod</span></div>' : ""}</div>`;
+  document.getElementById("overlay").innerHTML = palette + (s.notes ? notesHtml(s) : "");
+  document.getElementById("keycaps").innerHTML = s.keys ? s.keys.map((k) => `<span>${k}</span>`).join("") : "";
+  document.getElementById("caption").innerHTML = s.caption ? `<span>${s.caption}</span>` : "";
+}
+
+const params = new URLSearchParams(location.search);
+if (params.has("t")) {
+  draw(parseFloat(params.get("t")));
+} else {
+  const start = performance.now();
+  const tick = () => { draw(((performance.now() - start) / 1000) % DURATION); requestAnimationFrame(tick); };
+  tick();
+}
+</script>
+</body>
+</html>

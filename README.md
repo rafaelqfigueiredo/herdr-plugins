@@ -5,6 +5,7 @@ Open-source plugins for the [Herdr](https://herdr.dev) desktop app, installed as
 | Mod | What it does |
 | --- | --- |
 | [k8s](mods/k8s) | Browse Kubernetes pods across contexts and open a console, shell or logs in a new tab. Has a demo video. |
+| [notes](mods/notes) | Browse, edit and preview a folder of Markdown notes, with wikilinks, callouts and your own actions. Has a demo video. |
 
 ## Install
 

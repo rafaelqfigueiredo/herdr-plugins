@@ -1,0 +1,16 @@
+{
+  "folder": "~/Notes",
+  "actions": [
+    {
+      "label": "Tidy",
+      "command": ["claude"],
+      "task": "/tidy-note {path}",
+      "tooltip": "Clean up this note with a Claude Code skill",
+      "exclude": ["^Templates/", "(^|/)CLAUDE\\.md$"]
+    },
+    {
+      "label": "Spell check",
+      "command": ["aspell", "check", "{path}"]
+    }
+  ]
+}
