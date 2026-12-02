@@ -8,6 +8,26 @@ Open it, pick a context, pick a pod, press Enter, and get a console in a new tab
 The recording is a scripted recreation of the popup with mock data, not a capture of a real cluster.
 [MP4 version](../../docs/k8s/demo.mp4).
 
+## Requirements
+
+The plugin has no credentials of its own.
+It runs `kubectl`, so it works wherever `kubectl get pods` works in a terminal.
+
+- `kubectl` installed and on your `PATH`.
+- A kubeconfig with at least one context, either `~/.kube/config` or the files named in `KUBECONFIG`.
+  Typical ways to get one:
+  - EKS: `aws eks update-kubeconfig --name <cluster>`
+  - GKE: `gcloud container clusters get-credentials <cluster>`
+  - AKS: `az aks get-credentials -g <group> -n <cluster>`
+  - kind, minikube, k3d and Docker Desktop create theirs when the cluster starts.
+- Any login helper your kubeconfig calls, such as `aws`, `gke-gcloud-auth-plugin` or `kubelogin`, installed and on your `PATH`.
+
+If a login has expired, the popup shows kubectl's error.
+Run `kubectl get pods` once in a terminal to log in again, then reopen the popup.
+Browser-based logins cannot finish inside the popup, and the token is cached afterwards.
+
+If your contexts come from `KUBECONFIG` and none appear, make sure the variable is set in the environment Herdr starts from.
+
 ## Use
 
 Open it with the command palette ("Kubernetes pods") or bind a key in `~/.config/herdr-app/keys.json`:
