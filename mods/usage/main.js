@@ -1,6 +1,6 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { exec, run, theme, props, closeOverlay, openOverlay, checking, appHome, home, readTextFile, shared, setShared, nextCommand, window } from "herdr";
+import { exec, run, theme, props, closeOverlay, openOverlay, checking, appHome, home, readTextFile, shared, setShared, nextCommand } from "herdr";
 import { parseConfig, DEFAULT_CONFIG } from "./config.js";
 import { UsageTracker } from "./tracker.js";
 import { formatTokens, formatPercent, formatDuration, formatClock, formatAgo } from "./format.js";
@@ -52,7 +52,6 @@ export default class Usage extends View {
   }
 
   async refresh(cx) {
-    if (window()?.visible === false) return;
     await this.loadConfig();
     await this.tracker.refresh(this.config, (state) => {
       setShared(SHARED_STATE, state);

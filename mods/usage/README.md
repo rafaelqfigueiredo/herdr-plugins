@@ -70,7 +70,7 @@ This is not set up for you, because it edits your Claude Code settings.
 
 The first scan reads the last 8 days of transcripts in the background, a few seconds that never block the window.
 After that, each refresh lists the files, and reads only the bytes appended since the last refresh.
-It refreshes every 60 seconds, and skips refreshes while the window is hidden.
+It refreshes every 60 seconds, including while the window is covered, so the gauge is current when you look.
 Nothing runs under `herdr-app check`.
 
 ## Dock it
