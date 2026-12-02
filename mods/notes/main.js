@@ -11,9 +11,11 @@ import { renderLinks, linkTarget, findNote } from "./links.js";
 import { isNote, isPage, newName } from "./names.js";
 import { parseConfig, actionsFor, actionTab, displayFolder } from "./config.js";
 import { ROW, PAD, parentOf, nameOf, joined, within, isDrag, rowAt, dropFolder, movedPaths, moveCommand, moveError } from "./moves.js";
+import { HOME_COMMAND, homeFrom, listCommand, parseList, writeCommand, writeError, pageCopy } from "./remote.js";
 
 const AUTOSAVE_MS = 700;
 const RETRY_MS = 5000;
+const POLL_MS = 3000; // another machine's folder can't be watched, so it is read again this often
 const MAX_DEPTH = 40;
 const FOCUS_MS = 250;
 const START_MS = 3000; // ignores more clicks on an action for this long
@@ -40,9 +42,12 @@ function headerHeight(node) {
 export default class Notes extends View {
   init(_props, cx) {
     this.root = null; // the notes folder, once notes.json is read
+    this.on = null; // the machine the notes are on, or null for this computer
+    this.rootHome = null; // that machine's home folder, for showing the folder
     this.configText = undefined;
     this.configLoaded = false;
     this.configError = null;
+    this.machineError = null; // why the machine in notes.json could not be reached
     this.pendingConfig = null;
     this.actions = [];
     this.wake = null; // ends the wait on the old folder when the folder changes
@@ -75,8 +80,8 @@ export default class Notes extends View {
     this.input.on("submit", (_e, cx) => this.submitForm(cx));
     this.trackTyping(this.input);
     this.io = {
-      read: (path) => readTextFile(`${this.root}/${path}`),
-      write: (path, text, expected) => writeTextFile(`${this.root}/${path}`, text, expected),
+      read: (path) => readTextFile(`${this.root}/${path}`, this.where),
+      write: (path, text, expected) => this.write(`${this.root}/${path}`, text, expected),
     };
     if (checking()) return;
     cx.spawn(async (cx) => this.watchConfig(cx));
@@ -166,13 +171,43 @@ export default class Notes extends View {
     return Boolean(this.opening || this.form?.busy || this.deleting?.busy || this.moving);
   }
 
+  // The options that send a call to the machine the notes are on.
+  get where() {
+    return this.on ? { on: this.on } : undefined;
+  }
+
+  // Runs a program on the machine the notes are on.
+  run(command, args) {
+    return exec(command, args, this.where);
+  }
+
+  async write(path, text, expected) {
+    if (!this.on) return writeTextFile(path, text, expected);
+    const failed = writeError(await this.run(...writeCommand(path, text, expected)));
+    if (failed) throw new Error(failed);
+  }
+
   // Reads notes.json now and every few seconds, so edits to it apply without a restart.
+  // With a machine, "~" is that machine's home, so its home is asked for first.
   async watchConfig(cx) {
     for (;;) {
       const text = await readTextFile(`${appHome()}/${CONFIG_FILE}`).catch(() => null);
       if (text !== this.configText) {
-        this.configText = text;
-        this.pendingConfig = parseConfig(text, home());
+        let parsed = parseConfig(text, home()), rootHome = home();
+        const machine = parsed.config.machine;
+        try {
+          if (machine) {
+            rootHome = homeFrom(await exec(...HOME_COMMAND, { on: machine }));
+            parsed = parseConfig(text, rootHome);
+          }
+          this.configText = text;
+          this.pendingConfig = { ...parsed, rootHome };
+          this.machineError = null;
+        } catch (e) {
+          const error = `Cannot reach ${machine}: ${reason(e)}`;
+          if (error !== this.machineError) cx.notify();
+          this.machineError = error;
+        }
       }
       if (this.pendingConfig && this.applyConfig(this.pendingConfig)) {
         this.pendingConfig = null;
@@ -183,13 +218,15 @@ export default class Notes extends View {
   }
 
   // False when the folder has to wait: a note is open or something is in progress.
-  applyConfig({ config, error }) {
+  applyConfig({ config, error, rootHome }) {
     this.actions = config.actions;
     this.configError = error;
     this.configLoaded = true;
-    if (config.folder === this.root) return true;
+    if (config.folder === this.root && config.machine === this.on) return true;
     if (this.doc || this.busy) return false;
     this.root = config.folder;
+    this.on = config.machine;
+    this.rootHome = rootHome;
     this.entries = new Map();
     this.open = new Set();
     this.loaded = false;
@@ -204,7 +241,9 @@ export default class Notes extends View {
   }
 
   get folderLabel() {
-    return this.root ? displayFolder(this.root, home()) : "";
+    if (!this.root) return "";
+    const folder = displayFolder(this.root, this.rootHome ?? home());
+    return this.on ? `${this.on}:${folder}` : folder;
   }
 
   // Starts each watch before reading, so a change during the read is not missed.
@@ -213,6 +252,11 @@ export default class Notes extends View {
       const woken = new Promise((resolve) => { this.wake = () => resolve(true); });
       if (!this.root) {
         await Promise.race([woken, cx.sleep(RETRY_MS)]);
+        continue;
+      }
+      if (this.on) {
+        if (await this.reload()) cx.notify();
+        await Promise.race([woken, cx.sleep(POLL_MS)]);
         continue;
       }
       let watch = null;
@@ -225,10 +269,15 @@ export default class Notes extends View {
     }
   }
 
+  async entriesIn(dir) {
+    if (this.on) return parseList(await this.run(...listCommand(dir)));
+    const found = await readdir(dir, { withFileTypes: true });
+    return found.map((e) => ({ name: e.name, dir: e.isDirectory() }));
+  }
+
   async list(path) {
-    const found = await readdir(path ? `${this.root}/${path}` : this.root, { withFileTypes: true });
+    const found = await this.entriesIn(path ? `${this.root}/${path}` : this.root);
     return found
-      .map((e) => ({ name: e.name, dir: e.isDirectory() }))
       .filter((e) => !e.name.startsWith(".") && (e.dir || isNote(e.name) || isPage(e.name)))
       .sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name, undefined, { numeric: true }));
   }
@@ -323,12 +372,24 @@ export default class Notes extends View {
     });
   }
 
+  // A page on another machine is copied here first, so it opens on this screen.
+  async localPage(path) {
+    if (!this.on) return `${this.root}/${path}`;
+    const text = await readTextFile(`${this.root}/${path}`, this.where);
+    if (text === null) throw new Error("it is no longer there");
+    const copy = pageCopy(`${home()}/Library/Caches/herdr-notes`, this.on, path);
+    const r = await exec("/bin/mkdir", ["-p", parentOf(copy)]);
+    if (r.code !== 0) throw new Error(r.stderr.trim() || `exit ${r.code}`);
+    await writeTextFile(copy, text, await readTextFile(copy));
+    return copy;
+  }
+
   // Opens an HTML file in the default browser. show() calls it after its own checks.
   openPage(path, cx) {
     this.cursor = path;
     cx.spawn(async (cx) => {
       try {
-        const r = await exec("/usr/bin/open", [`${this.root}/${path}`]);
+        const r = await exec("/usr/bin/open", [await this.localPage(path)]);
         if (r.code !== 0) throw new Error(r.stderr.trim() || `exit ${r.code}`);
       } catch (e) {
         this.openError = `Cannot open ${path}: ${reason(e)}`;
@@ -409,7 +470,7 @@ export default class Notes extends View {
     let failed;
     try {
       const [command, args] = moveCommand(`${this.root}/${from}`, `${this.root}/${to}`);
-      failed = moveError(await exec(command, args), to);
+      failed = moveError(await this.run(command, args), to);
       if (!failed) {
         this.open = new Set(movedPaths(this.open, from, to));
         if (this.cursor) [this.cursor] = movedPaths([this.cursor], from, to);
@@ -527,7 +588,7 @@ export default class Notes extends View {
           await this.io.write(path, "", null);
         } else {
           // Without -p, mkdir fails when the name is taken.
-          const r = await exec("/bin/mkdir", [`${this.root}/${path}`]);
+          const r = await this.run("/bin/mkdir", [`${this.root}/${path}`]);
           if (r.code !== 0) throw new Error(/File exists/.test(r.stderr) ? `"${name}" already exists.` : r.stderr.trim() || `exit ${r.code}`);
           this.open.add(path);
         }
@@ -556,7 +617,7 @@ export default class Notes extends View {
     cx.notify();
   }
 
-  // Moves it to the macOS Trash. Nothing is removed for good.
+  // Moves it to the macOS Trash of the machine it is on. Nothing is removed for good.
   confirmDelete(cx) {
     const item = this.deleting;
     if (!item || item.busy) return;
@@ -565,7 +626,7 @@ export default class Notes extends View {
     cx.notify();
     cx.spawn(async (cx) => {
       try {
-        const r = await exec("/usr/bin/trash", ["-s", `${this.root}/${item.path}`]);
+        const r = await this.run("/usr/bin/trash", ["-s", `${this.root}/${item.path}`]);
         if (r.code !== 0) throw new Error(r.stderr.trim() || r.stdout.trim() || `exit ${r.code}`);
         this.deleting = null;
         for (const p of [...this.open]) {
@@ -605,11 +666,11 @@ export default class Notes extends View {
         if (this.doc !== doc || doc.dirty || doc.conflict || doc.error) return;
         const tab = { folder: this.root, ...actionTab(action, doc.path) };
         const name = `${action.label} ${nameOf(doc.path)}`;
-        // The notes are on this computer, so the tab must be too.
-        const here = spaces().filter((s) => !s.machine);
-        const space = here.find((s) => s.active) ?? here[0];
+        // The tab must be on the machine the notes are on.
+        const there = spaces().filter((s) => (s.machine || null) === this.on);
+        const space = there.find((s) => s.active) ?? there[0];
         if (space) run("tab.new", { ...tab, name, space: space.id });
-        else run("space.new", { ...tab, tab: name, machine: "" });
+        else run("space.new", { ...tab, tab: name, machine: this.on ?? "" });
         cx.notify();
         await cx.sleep(START_MS);
       } finally {
@@ -821,7 +882,7 @@ export default class Notes extends View {
   tree(t) {
     this.flat = [];
     const rows = this.rows("", 0, [], t, this.handle.is_focused());
-    const message = !this.configLoaded ? "Loading notes…"
+    const message = !this.configLoaded ? this.machineError ?? "Loading notes…"
       : !this.root ? `Choose a notes folder: set "folder" in ${displayFolder(`${appHome()}/${CONFIG_FILE}`, home())}`
       : this.error ?? (!this.loaded ? "Loading notes…" : rows.length ? null : `No Markdown or HTML files in ${this.folderLabel}`);
     const line = (text, color) => div().flex_none().px(14).pt(10).text_size(12).text_color(color).child(text);
@@ -829,6 +890,7 @@ export default class Notes extends View {
     // The pointer is watched only while the button is down on a row.
     return v_flex().id("notes-body").flex_1().min_h(0)
       .children(this.configError ? [line(`${this.configError} (using defaults)`, t.working)] : [])
+      .children(this.configLoaded && this.machineError ? [line(`${this.machineError} (notes.json not applied)`, t.working)] : [])
       .children(this.openError ? [line(this.openError, t.blocked)] : [])
       .children(message ? [line(message, this.error ? t.blocked : t.dim)] : [])
       .child(v_flex().id("notes-list").flex_1().min_h(0)

@@ -7,6 +7,7 @@ import { splitCallouts, calloutColor } from "../mods/notes/callouts.js";
 import { splitCode } from "../mods/notes/code.js";
 import { renderLinks, linkTarget, findNote } from "../mods/notes/links.js";
 import { isNote, isPage, newName } from "../mods/notes/names.js";
+import { homeFrom, listCommand, parseList, writeCommand, writeError, pageCopy } from "../mods/notes/remote.js";
 import { parentOf, nameOf, joined, within, isDrag, rowAt, dropFolder, movedPaths, moveError, ROW, PAD } from "../mods/notes/moves.js";
 
 const HOME = "/home/ada";
@@ -267,4 +268,57 @@ test("a deleted note asks before it is closed", async () => {
   await doc.refresh();
   assert.deepEqual(doc.conflict, { disk: null });
   assert.equal(doc.useDisk(), false);
+});
+
+test("machine is optional, and an empty name means this computer", () => {
+  assert.equal(configOf({}).config.machine, null);
+  assert.equal(configOf({ machine: "" }).config.machine, null);
+  assert.equal(configOf({ machine: " studio-mac " }).config.machine, "studio-mac");
+  assert.match(configOf({ machine: 3 }).error, /machine must be a string/);
+});
+
+test("the other machine's home comes from the shell, and failures say why", () => {
+  assert.equal(homeFrom({ code: 0, stdout: "/Users/ada", stderr: "" }), "/Users/ada");
+  assert.throws(() => homeFrom({ code: 255, stdout: "", stderr: "unreachable" }), /unreachable/);
+  assert.throws(() => homeFrom({ code: 0, stdout: "", stderr: "" }));
+});
+
+test("a listing from ls marks folders and keeps names with spaces", () => {
+  assert.deepEqual(listCommand("/n"), ["/bin/ls", ["-1Ap", "/n"]]);
+  assert.deepEqual(parseList({ code: 0, stdout: ".obsidian/\nDaily Notes/\nidea one.md\n" }), [
+    { name: ".obsidian", dir: true }, { name: "Daily Notes", dir: true }, { name: "idea one.md", dir: false },
+  ]);
+  assert.deepEqual(parseList({ code: 0, stdout: "" }), []);
+  assert.throws(() => parseList({ code: 1, stdout: "", stderr: "ls: /n: No such file or directory" }), /^Error: \/n: No such file/);
+});
+
+test("a write's result is null when written, else a reason", () => {
+  assert.equal(writeError({ code: 0, stdout: "written\n" }), null);
+  assert.match(writeError({ code: 0, stdout: "stale\n" }), /changed on the other machine/);
+  assert.equal(writeError({ code: 0, stdout: "failed No such folder" }), "No such folder");
+  assert.equal(writeError({ code: 255, stdout: "", stderr: "lost connection" }), "lost connection");
+});
+
+test("a page from another machine is copied under a folder named after it", () => {
+  assert.equal(pageCopy("/c", "studio mac", "talks/intro.html"), "/c/studio_mac/talks/intro.html");
+});
+
+test("the write script only replaces the version it expects", { skip: process.platform !== "darwin" }, async () => {
+  const { mkdtemp, readFile, rm } = await import("node:fs/promises");
+  const { execFile } = await import("node:child_process");
+  const { tmpdir } = await import("node:os");
+  const run = ([cmd, args]) => new Promise((resolve) => execFile(cmd, args, (e, stdout, stderr) =>
+    resolve({ code: e ? e.code ?? 1 : 0, stdout, stderr })));
+  const dir = await mkdtemp(`${tmpdir()}/notes-`);
+  const file = `${dir}/a note.md`;
+  try {
+    assert.equal(writeError(await run(writeCommand(file, "one ✓\n", null))), null);
+    assert.match(writeError(await run(writeCommand(file, "again", null))), /changed/);
+    assert.match(writeError(await run(writeCommand(file, "two", "not this"))), /changed/);
+    assert.equal(writeError(await run(writeCommand(file, "two\r\n", "one ✓\n"))), null);
+    assert.equal(await readFile(file, "utf8"), "two\r\n");
+    assert.notEqual(writeError(await run(writeCommand(`${dir}/missing/x.md`, "x", null))), null);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

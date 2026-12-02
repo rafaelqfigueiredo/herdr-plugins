@@ -21,6 +21,7 @@ The recording is a scripted recreation of the docked panel with invented notes, 
 - Creates, renames and deletes notes and folders, and moves them by dragging.
   Deleting moves the item to the Trash, and a move or rename can be undone.
 - Runs your own actions on the open note in a new tab, for example a Claude Code skill.
+- Works on a notes folder on another Mac that Herdr is linked to, see [Notes on another machine](#notes-on-another-machine).
 
 It works on macOS only, because it uses `osascript`, `open` and `trash` (macOS 14 or later).
 
@@ -75,6 +76,7 @@ A broken file shows one warning line in the panel and the defaults are used.
 | Field | Default | Meaning |
 | --- | --- | --- |
 | `folder` | none | The notes folder: absolute, `~/...`, or relative to your home folder |
+| `machine` | this computer | The machine the folder is on, as `hc machine ls` names it |
 | `actions` | `[]` | Buttons shown above an open note, in order |
 | `actions[].label` | required | The button's text and the new tab's name |
 | `actions[].command` | required | The program and its arguments, as a list |
@@ -101,6 +103,28 @@ If your notes folder has Claude Code skills in `.claude/skills/`, an action can 
 
 The skill itself is yours to write.
 This plugin only starts it.
+
+## Notes on another machine
+
+Set `machine` to edit notes that live on another Mac you added in Settings > Machines:
+
+```json
+{
+  "folder": "~/Notes",
+  "machine": "studio-mac"
+}
+```
+
+Then `folder` is on that machine, and `~` is its home folder.
+Everything works as it does locally, with these differences:
+
+- Changes made on the other machine show up within 3 seconds, because a remote folder can't be watched.
+- Saving still never overwrites a change made somewhere else.
+- Deleting moves the item to the other machine's Trash.
+- HTML files are copied to `~/Library/Caches/herdr-notes/` on this Mac and opened from there.
+- Actions run in a tab on the other machine, so skills and tools must be installed there.
+
+If the machine can't be reached, the panel says so and tries again every few seconds.
 
 ## Credits
 

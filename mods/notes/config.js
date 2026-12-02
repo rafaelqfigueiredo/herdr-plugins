@@ -1,10 +1,11 @@
 // The user's notes.json. No Herdr imports, so it can be tested on its own.
 export const DEFAULT_CONFIG = {
   folder: null,
+  machine: null,
   actions: [],
 };
 
-// home: the user's home folder, for "~" and relative folders.
+// home: the home folder of the machine the notes are on, for "~" and relative folders.
 export function parseConfig(text, home) {
   if (text === null || text.trim() === "") return { config: DEFAULT_CONFIG, error: null };
   try {
@@ -18,6 +19,7 @@ function buildConfig(raw, home) {
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) throw new Error("must be a JSON object");
   return {
     folder: raw.folder === undefined ? DEFAULT_CONFIG.folder : buildFolder(raw.folder, home),
+    machine: buildMachine(raw.machine),
     actions: buildActions(raw.actions ?? []),
   };
 }
@@ -29,6 +31,13 @@ function buildFolder(value, home) {
   if (typed.startsWith("~/")) return `${home}/${typed.slice(2)}`;
   if (typed.startsWith("/")) return typed;
   return `${home}/${typed}`;
+}
+
+// null or "" is this computer, else a machine name from `hc machine ls`.
+function buildMachine(value) {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "string") throw new Error("machine must be a string");
+  return value.trim() || null;
 }
 
 function optionalString(value, name) {
